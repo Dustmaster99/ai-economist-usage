@@ -1,0 +1,171 @@
+experiment:
+  name: dqn-variable-speculator-market
+  run_name: null
+  run_prefix: dqn-variable-speculator-market
+  reward_name: food_survival_plus_realized_book_wealth
+  seed: 100
+  tracking_database: src/experiments/mlflow.db
+  mlflow_artifact_dir: src/experiments/mlflow-artifacts
+  artifact_dir: src/experiments/artifacts
+
+environment:
+  scenario_name: uniform/food_variable_speculator_market
+  n_agents: 2
+  world_size: [20, 20]
+  episode_length: 500
+  scenario_config:
+    full_observability: true
+    starting_agent_coin: 20
+    starting_agent_food: 30
+    food_consumption_interval: 50
+    food_consumption_amount: 5
+    starvation_penalty: 20
+    food_reserve_shortfall_weight: 4
+    food_reserve_warning_horizon: 50
+    book_wealth_utility_weight: 0.05
+    starting_food_coverage: 0.15
+    food_regen_halfwidth: 0
+    food_regen_weight: 0.03
+    food_max_health: 1
+    food_clumpiness: 0.0
+    # Não há produção de madeira/pedra: o lucro deve vir de comprar e vender.
+    # A implementação-base exige cobertura estritamente positiva. Este valor
+    # corresponde a menos de uma célula no mapa 20x20 e resulta em zero unidades.
+    starting_wood_coverage: 0.0001
+    starting_stone_coverage: 0.0001
+    wood_regen_halfwidth: 0
+    stone_regen_halfwidth: 0
+    wood_regen_weight: 0.0
+    stone_regen_weight: 0.0
+    wood_clumpiness: 0.0
+    stone_clumpiness: 0.0
+    gradient_steepness: 1.0
+    isoelastic_eta: 0.35
+    energy_cost: 0
+    energy_warmup_constant: 0
+  components:
+    - name: Gather
+      config:
+        move_labor: 0
+        collect_labor: 0
+        skill_dist: none
+    # Mantém o slot de ação 5 compatível; o adaptador sempre mascara Build.
+    - name: ConfigurableBuild
+      config:
+        wood_cost: 2
+        stone_cost: 2
+        payment: 10
+        build_labor: 0
+        skill_dist: none
+        payment_max_skill_multiplier: 1
+    - name: SpeculativeMarket
+      config:
+        wood_fundamental_price: 1.0
+        stone_fundamental_price: 1.0
+        minimum_price: 0.75
+        maximum_price: 1.25
+        mean_reversion: 0.10
+        volatility: 0.10
+        quantity_per_action: 1
+        starting_wood_stock: 100
+        starting_stone_stock: 100
+        wood_build_cost: 2
+        stone_build_cost: 2
+        build_payment: 10
+        minimum_food_for_trade: 15
+        stock_observation_scale: 100
+        collected_resource_valuation: fundamental_price
+        block_unprofitable_purchases: false
+        max_position_per_resource: 2
+        transaction_fee_rate: 0.0
+        profitable_cycle_bonus: 0.02
+        terminal_open_position_penalty: 0.01
+
+model:
+  algorithm: dqn
+  input_encoder: conv
+  initialization:
+    load_checkpoint: true
+    allow_partial_transfer: true
+    checkpoint_path: src/experiments/artifacts/dqn-variable-speculator-market-20261130-124317/policy_best_safe_utility.pt
+    new_action_strategy: noop_minus_delta
+    new_action_delta: 1.0
+  conv_encoder:
+    channels: [16, 32]
+    kernels: [3, 3]
+    strides: [1, 2]
+    paddings: [1, 1]
+    latent_dim: 128
+  market_adapter:
+    # As 18 últimas features são exclusivamente econômicas.
+    input_dim: 18
+    hidden_dims: [64, 64]
+    first_action: 6
+    action_count: 4
+  hidden_dims: [256, 256]
+
+training:
+  episodes: 5000
+  use_gpu: false
+  gpu_device: 0
+  learning_rate: 0.00001
+  # Fase 1: preserva toda a política herdada e treina somente Buy/Sell.
+  # É um mínimo: com liberação condicional, pode permanecer congelada por mais tempo.
+  new_action_only_episodes: 1000
+  first_new_action: 6
+  # Fase 2: libera a cabeça completa com passos menores; a CNN segue congelada.
+  post_new_action_learning_rate: 0.000003
+  conditional_head_release: true
+  head_release_min_survival_rate: 0.90
+  head_release_min_mean_realized_profit: 0.03
+  head_release_min_net_sale_edge: 0.0
+  head_release_required_consecutive_evaluations: 3
+  reward_scale: 0.05
+  gamma: 0.99
+  gradient_clip: 10.0
+  train_frequency: 4
+  gradient_steps: 1
+  target_sync_updates: 1000
+  evaluation_interval: 50
+  evaluation_episodes: 100
+  evaluation_seed_offset: 50000
+  final_evaluation_episodes: 200
+  final_evaluation_seed_offset: 500000
+  early_stopping_patience_evaluations: 40
+  early_stopping_strategy: safe_utility
+  # Fase 3: libera também a CNN após a adaptação da cabeça ao mercado.
+  encoder_freeze_episodes: 2000
+  encoder_release_after_head_episodes: 500
+  safe_trading_min_survival_rate: 0.90
+  safe_trading_max_mean_starvation_steps: 5.0
+  safe_trading_min_mean_realized_profit: 0.01
+  safe_trading_min_net_sale_edge: 0.0
+  safe_utility_min_survival_rate: 0.90
+  safe_utility_min_full_episode_survival_rate: 0.85
+  safe_utility_max_mean_starvation_steps: 5.0
+  safety_floor_survival_rate: 0.80
+  safety_ceiling_mean_starvation_steps: 10.0
+  safety_patience_evaluations: 5
+
+exploration:
+  start: 0.05
+  end: 0.01
+  decay_steps: 1000000
+  balance_action_groups: true
+  # Exploração independente preserva a política alimentar e continua testando mercado.
+  market_start: 0.30
+  market_end: 0.05
+  market_decay_steps: 3000000
+  first_market_action: 6
+
+replay_buffer:
+  capacity: 100000
+  batch_size: 128
+  learning_starts: 5000
+  n_step: 30
+  # 40% do batch: compras; 20%: vendas, que encerram posições válidas.
+  market_fraction: 0.40
+  completed_cycle_fraction: 0.20
+  first_market_action: 6
+  first_completed_cycle_action: 8
+
