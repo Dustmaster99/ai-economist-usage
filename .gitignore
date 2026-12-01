@@ -22,6 +22,10 @@ artifacts/
 checkpoints/
 logs/
 mlruns/
+src/experiments/artifacts/
+src/experiments/mlruns/
+src/experiments/mlflow-artifacts/
+src/experiments/mlflow.db
 outputs/
 runs/
 wandb/
