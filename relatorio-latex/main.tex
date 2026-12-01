@@ -38,9 +38,9 @@
 \title{\vspace{-1.2em}\textbf{Aprendizado por Reforço para Agentes Econômicos com Restrições de Sobrevivência}}
 
 \author{
-  Nome do Autor$^{1}$, Nome do Autor$^{1}$\\[-0.2em]
-  \small \texttt{autor1@exemplo.br, autor2@exemplo.br}\\[-0.2em]
-  \small $^{1}$\placeholder{Curso, departamento, instituição, cidade, país}
+  José Henrique Alves de Oliveira\\[-0.2em]
+  \small IA048 -- Faculdade de Engenharia Elétrica e de Computação (FEEC),\\[-0.2em]
+  \small Universidade Estadual de Campinas (UNICAMP), Campinas, SP, Brasil
 }
 
 \date{}
@@ -288,10 +288,22 @@ que permanece em posição aberta:
  \label{eq:objetivo-speculator}
 \end{equation}
 
-Na implementação, $P_t=\beta N_t^{+}$, sendo $N_t^{+}$ o número acumulado de
-ciclos lucrativos, e $T_t=\kappa(x_{w,t}+x_{s,t})\mathbb{1}[t=H]$, aplicado
-somente no horizonte terminal $H$ sobre as quantidades abertas de madeira e
-pedra.
+Na implementação, $P_t=\beta N_t^{+}$. Um ciclo lucrativo é contabilizado quando
+o agente vende uma unidade de madeira ou pedra e a receita líquida da venda
+supera o custo histórico da unidade retirada do estoque. Se $\pi_\tau$ denota o
+lucro realizado na venda ocorrida em $\tau$, então
+$N_t^{+}=\sum_{\tau\leq t}\mathbb{1}[\pi_\tau>0]$. Portanto, ``acumulado'' indica
+que o contador preserva todos os ciclos lucrativos concluídos até $t$; recursos
+apenas coletados, comprados ou mantidos no inventário não incrementam esse termo.
+
+A penalidade terminal é
+$T_t=\kappa(x_{w,t}+x_{s,t})\mathbb{1}[t=H]$, em que $H$ é o horizonte do
+episódio, isto é, seu último passo. Na configuração avaliada, cada episódio possui
+$H=500$. Para $t<H$, o indicador vale zero e nenhuma penalidade é aplicada. Após
+a última transição, o ambiente soma as quantidades de madeira $x_{w,H}$ e pedra
+$x_{s,H}$ ainda abertas no inventário e cobra $\kappa$ por unidade. Assim, o termo
+desestimula encerrar o episódio carregando posições que nunca foram liquidadas,
+sem penalizar temporariamente estoques que ainda podem ser vendidos antes do fim.
 
 Assim, o construtor é incentivado a transformar insumos em moedas por meio da
 construção, enquanto o especulador recebe um sinal auxiliar para concluir ciclos
@@ -545,9 +557,10 @@ população heterogênea de agentes construtores e especuladores.
 
 \section*{Disponibilidade e reprodutibilidade}
 
-O código, os arquivos YAML e os checkpoints usados devem ser identificados por
-versão. \placeholder{Inserir URL do repositório ou declarar como o material será
-disponibilizado.}
+O código-fonte, os arquivos YAML, a documentação dos experimentos e os
+checkpoints empregados na avaliação estão disponíveis no repositório público do
+projeto~\cite{dustmaster2026aieconomistusage}. O histórico de commits permite
+identificar e reproduzir as versões associadas a cada ambiente experimental.
 
 \balance
 \bibliographystyle{plain}
