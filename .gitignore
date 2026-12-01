@@ -35,6 +35,11 @@ wandb/
 *.ckpt
 *.onnx
 
+# Local exploratory plots and previews
+media_movel_utilidade_100_episodios.png
+plot_media_movel.py
+visualizations/
+
 # Editors and operating systems
 .idea/
 .vscode/
