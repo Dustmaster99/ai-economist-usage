@@ -1,0 +1,78 @@
+experiment:
+  name: dqn-conv-input
+  run_name: null
+  run_prefix: conv-dqn-food-finetune
+  reward_name: food_survival_and_time_dependent_reserve
+  seed: 100
+  tracking_database: src/experiments/mlflow.db
+  mlflow_artifact_dir: src/experiments/mlflow-artifacts
+  artifact_dir: src/experiments/artifacts
+
+environment:
+  scenario_name: uniform/food_only_survival
+  n_agents: 2
+  world_size: [20, 20]
+  episode_length: 500
+  scenario_config:
+    full_observability: true
+    starting_agent_food: 20
+    food_consumption_interval: 50
+    food_consumption_amount: 5
+    starvation_penalty: 20
+    food_reserve_shortfall_weight: 4
+    food_reserve_warning_horizon: 50
+    starting_food_coverage: 0.15
+    food_regen_halfwidth: 0
+    food_regen_weight: 0.03
+    food_max_health: 1
+    food_clumpiness: 0.0
+  components:
+    - name: Gather
+      config:
+        move_labor: 0
+        collect_labor: 0
+        skill_dist: none
+
+model:
+  algorithm: dqn
+  input_encoder: conv
+  initialization:
+    load_checkpoint: true
+    checkpoint_path: src/experiments/artifacts/conv-dqn-food-finetune-20261128-011603/policy_best_survival.pt
+  conv_encoder:
+    channels: [16, 32]
+    kernels: [3, 3]
+    strides: [1, 2]
+    paddings: [1, 1]
+    latent_dim: 128
+  hidden_dims: [256, 256]
+
+training:
+  episodes: 3000
+  use_gpu: false
+  gpu_device: 0
+  learning_rate: 0.00001
+  reward_scale: 0.05
+  gamma: 0.99
+  gradient_clip: 10.0
+  train_frequency: 4
+  gradient_steps: 1
+  target_sync_updates: 1000
+  evaluation_interval: 25
+  evaluation_episodes: 20
+  evaluation_seed_offset: 10000
+  final_evaluation_episodes: 100
+  final_evaluation_seed_offset: 100000
+  early_stopping_patience_evaluations: 20
+
+exploration:
+  start: 0.05
+  end: 0.01
+  decay_steps: 250000
+  balance_action_groups: false
+
+replay_buffer:
+  capacity: 100000
+  batch_size: 128
+  learning_starts: 5000
+  n_step: 30
