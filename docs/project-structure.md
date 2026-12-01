@@ -6,7 +6,7 @@ pontos de configuração e como uma execução percorre os seus componentes.
 ## Visão geral dos diretórios
 
 ```text
-ai-economist/
+ai-economist-usage/
 ├── configs/
 │   └── default.yaml          # Configuração padrão do experimento
 ├── docs/
@@ -19,11 +19,15 @@ ai-economist/
 │   │   └── __init__.py       # Modelos, políticas e agentes
 │   ├── official_examples/
 │   │   ├── __init__.py
-│   │   └── economic_simulation_basic/
+│   │   ├── economic_simulation_basic/
+│   │   │   ├── __init__.py   # Interface pública do exemplo
+│   │   │   ├── example.py    # Fluxo executável do tutorial
+│   │   │   ├── plotting.py   # Visualizações específicas
+│   │   │   └── README.md     # Explicação completa do exemplo
+│   │   └── optimal_taxation_theory_and_simulation/
 │   │       ├── __init__.py   # Interface pública do exemplo
-│   │       ├── example.py    # Fluxo executável do tutorial
-│   │       ├── plotting.py   # Visualizações específicas
-│   │       └── README.md     # Explicação completa do exemplo
+│   │       ├── example.py    # Teoria e inspeção do ambiente fiscal
+│   │       └── README.md     # Fluxo e conceitos econômicos
 │   ├── utils/
 │   │   ├── __init__.py
 │   │   └── logger.py         # Configuração centralizada de logs
@@ -118,6 +122,7 @@ executados pelo ponto de entrada principal:
 ```bash
 uv run python main.py --list-examples
 uv run python main.py --example economic_simulation_basic
+uv run python main.py --example optimal_taxation_theory_and_simulation
 ```
 
 Cada exemplo ocupa um diretório próprio e segue o mesmo contrato:
