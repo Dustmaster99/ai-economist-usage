@@ -1,0 +1,121 @@
+experiment:
+  name: dqn-fixed-market
+  run_name: null
+  run_prefix: dqn-fixed-market
+  reward_name: food_survival_plus_marked_to_market_wealth
+  seed: 100
+  tracking_database: src/experiments/mlflow.db
+  mlflow_artifact_dir: src/experiments/mlflow-artifacts
+  artifact_dir: src/experiments/artifacts
+
+environment:
+  scenario_name: uniform/food_build_fixed_market
+  n_agents: 2
+  world_size: [20, 20]
+  episode_length: 500
+  scenario_config:
+    full_observability: true
+    starting_agent_coin: 4
+    starting_agent_food: 20
+    food_consumption_interval: 50
+    food_consumption_amount: 5
+    starvation_penalty: 20
+    food_reserve_shortfall_weight: 4
+    food_reserve_warning_horizon: 50
+    wealth_utility_weight: 0.05
+    wood_price: 1
+    stone_price: 1
+    starting_food_coverage: 0.15
+    food_regen_halfwidth: 0
+    food_regen_weight: 0.03
+    food_max_health: 1
+    food_clumpiness: 0.0
+    starting_wood_coverage: 0.10
+    starting_stone_coverage: 0.10
+    wood_regen_halfwidth: 1
+    stone_regen_halfwidth: 1
+    wood_regen_weight: 0.02
+    stone_regen_weight: 0.02
+    wood_clumpiness: 0.15
+    stone_clumpiness: 0.15
+    gradient_steepness: 1.0
+    isoelastic_eta: 0.35
+    energy_cost: 0
+    energy_warmup_constant: 0
+  components:
+    - name: Gather
+      config:
+        move_labor: 0
+        collect_labor: 0
+        skill_dist: none
+    - name: ConfigurableBuild
+      config:
+        wood_cost: 2
+        stone_cost: 2
+        payment: 10
+        build_labor: 0
+        skill_dist: none
+        payment_max_skill_multiplier: 1
+    - name: FixedPriceMarket
+      config:
+        wood_price: 1
+        stone_price: 1
+        quantity_per_action: 1
+        starting_wood_stock: 0
+        starting_stone_stock: 0
+        wood_reserve: 2
+        stone_reserve: 2
+        minimum_food_for_trade: 5
+        stock_observation_scale: 10
+
+model:
+  algorithm: dqn
+  input_encoder: conv
+  initialization:
+    load_checkpoint: true
+    allow_partial_transfer: true
+    checkpoint_path: src/experiments/artifacts/dqn-food-build-finetune-20261129-052932/policy_best_survival.pt
+  conv_encoder:
+    channels: [16, 32]
+    kernels: [3, 3]
+    strides: [1, 2]
+    paddings: [1, 1]
+    latent_dim: 128
+  hidden_dims: [256, 256]
+
+training:
+  episodes: 3000
+  use_gpu: false
+  gpu_device: 0
+  learning_rate: 0.000002
+  reward_scale: 0.05
+  gamma: 0.99
+  gradient_clip: 10.0
+  train_frequency: 4
+  gradient_steps: 1
+  target_sync_updates: 1000
+  evaluation_interval: 50
+  evaluation_episodes: 100
+  evaluation_seed_offset: 30000
+  final_evaluation_episodes: 200
+  final_evaluation_seed_offset: 300000
+  early_stopping_patience_evaluations: 20
+  early_stopping_strategy: safe_utility
+  encoder_freeze_episodes: 500
+  safe_utility_min_survival_rate: 0.85
+  safe_utility_min_full_episode_survival_rate: 0.75
+  safety_floor_survival_rate: 0.80
+  safety_patience_evaluations: 5
+
+exploration:
+  start: 0.03
+  end: 0.005
+  decay_steps: 750000
+  balance_action_groups: true
+
+replay_buffer:
+  capacity: 100000
+  batch_size: 128
+  learning_starts: 5000
+  n_step: 30
+
