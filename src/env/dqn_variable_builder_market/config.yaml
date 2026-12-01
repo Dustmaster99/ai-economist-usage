@@ -1,0 +1,136 @@
+experiment:
+  name: dqn-variable-builder-market
+  run_name: null
+  run_prefix: dqn-variable-builder-market
+  reward_name: food_survival_plus_historical_cost_book_wealth
+  seed: 100
+  tracking_database: src/experiments/mlflow.db
+  mlflow_artifact_dir: src/experiments/mlflow-artifacts
+  artifact_dir: src/experiments/artifacts
+
+environment:
+  scenario_name: uniform/food_build_variable_builder_market
+  n_agents: 2
+  world_size: [20, 20]
+  episode_length: 500
+  scenario_config:
+    full_observability: true
+    starting_agent_coin: 4
+    starting_agent_food: 30
+    food_consumption_interval: 50
+    food_consumption_amount: 5
+    starvation_penalty: 20
+    food_reserve_shortfall_weight: 4
+    food_reserve_warning_horizon: 50
+    book_wealth_utility_weight: 0.05
+    starting_food_coverage: 0.15
+    food_regen_halfwidth: 0
+    food_regen_weight: 0.03
+    food_max_health: 1
+    food_clumpiness: 0.0
+    starting_wood_coverage: 0.10
+    starting_stone_coverage: 0.10
+    wood_regen_halfwidth: 1
+    stone_regen_halfwidth: 1
+    wood_regen_weight: 0.02
+    stone_regen_weight: 0.02
+    wood_clumpiness: 0.15
+    stone_clumpiness: 0.15
+    gradient_steepness: 1.0
+    isoelastic_eta: 0.35
+    energy_cost: 0
+    energy_warmup_constant: 0
+  components:
+    - name: Gather
+      config:
+        move_labor: 0
+        collect_labor: 0
+        skill_dist: none
+    - name: ConfigurableBuild
+      config:
+        wood_cost: 2
+        stone_cost: 2
+        payment: 10
+        build_labor: 0
+        skill_dist: none
+        payment_max_skill_multiplier: 1
+    - name: VariableBuilderMarket
+      config:
+        wood_fundamental_price: 1.0
+        stone_fundamental_price: 1.0
+        minimum_price: 0.75
+        maximum_price: 1.25
+        mean_reversion: 0.10
+        volatility: 0.02
+        quantity_per_action: 1
+        starting_wood_stock: 100
+        starting_stone_stock: 100
+        wood_build_cost: 2
+        stone_build_cost: 2
+        build_payment: 10
+        minimum_food_for_trade: 5
+        stock_observation_scale: 100
+        collected_resource_valuation: fundamental_price
+        block_unprofitable_purchases: false
+
+model:
+  algorithm: dqn
+  input_encoder: conv
+  initialization:
+    load_checkpoint: true
+    allow_partial_transfer: true
+    checkpoint_path: src/experiments/artifacts/dqn-food-build-finetune-20261129-052932/policy_best_survival.pt
+    new_action_strategy: noop_minus_delta
+    new_action_delta: 1.0
+  conv_encoder:
+    channels: [16, 32]
+    kernels: [3, 3]
+    strides: [1, 2]
+    paddings: [1, 1]
+    latent_dim: 128
+  hidden_dims: [256, 256]
+
+training:
+  episodes: 5000
+  use_gpu: false
+  gpu_device: 0
+  learning_rate: 0.00001
+  # Fase 1: preserva a política herdada e treina apenas Buy/Sell.
+  new_action_only_episodes: 500
+  first_new_action: 6
+  # Fase 2: libera a cabeça DQN completa com passos menores.
+  post_new_action_learning_rate: 0.000003
+  reward_scale: 0.05
+  gamma: 0.99
+  gradient_clip: 10.0
+  train_frequency: 4
+  gradient_steps: 1
+  target_sync_updates: 1000
+  evaluation_interval: 50
+  evaluation_episodes: 100
+  evaluation_seed_offset: 40000
+  final_evaluation_episodes: 200
+  final_evaluation_seed_offset: 400000
+  early_stopping_patience_evaluations: 40
+  early_stopping_strategy: safe_utility
+  # Fase 3: libera também a CNN após a adaptação econômica da cabeça.
+  encoder_freeze_episodes: 1000
+  safe_utility_min_survival_rate: 0.85
+  safe_utility_min_full_episode_survival_rate: 0.75
+  safe_utility_max_mean_starvation_steps: 7.5
+  safety_floor_survival_rate: 0.80
+  safety_ceiling_mean_starvation_steps: 10.0
+  safety_patience_evaluations: 5
+
+exploration:
+  start: 0.10
+  end: 0.01
+  decay_steps: 1000000
+  balance_action_groups: true
+
+replay_buffer:
+  capacity: 100000
+  batch_size: 128
+  learning_starts: 5000
+  n_step: 30
+
