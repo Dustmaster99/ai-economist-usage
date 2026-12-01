@@ -1,0 +1,556 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+% Base de artigo técnico-científico em duas colunas.
+% Meta recomendada: 4 páginas de texto + até 1 página de referências.
+\usepackage[a4paper,top=1.7cm,bottom=1.8cm,left=1.6cm,right=1.6cm,columnsep=0.65cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{balance}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue!55!black,
+  pdfauthor={Nome dos autores},
+  pdftitle={Título do trabalho}
+}
+
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlist{nosep,leftmargin=*}
+\newcommand{\placeholder}[1]{\textcolor{red!65!black}{[#1]}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{\vspace{-1.2em}\textbf{Aprendizado por Reforço para Agentes Econômicos com Restrições de Sobrevivência}}
+
+\author{
+  Nome do Autor$^{1}$, Nome do Autor$^{1}$\\[-0.2em]
+  \small \texttt{autor1@exemplo.br, autor2@exemplo.br}\\[-0.2em]
+  \small $^{1}$\placeholder{Curso, departamento, instituição, cidade, país}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+\vspace{-1.5em}
+
+\begin{abstract}
+Este trabalho investiga o treinamento progressivo de agentes econômicos por
+aprendizado por reforço profundo em um ambiente espacial com alimentação,
+coleta, construção e mercados. A metodologia prioriza a sobrevivência antes da
+utilidade econômica e transfere políticas entre currículos de dificuldade
+crescente. Uma rede convolucional codifica os mapas do mundo, enquanto uma DQN
+estima o valor das ações. Na etapa de mercado variável, um adaptador econômico
+é treinado inicialmente sem alterar o caminho alimentar herdado. Os resultados
+são avaliados por taxa de sobrevivência, passos em fome, utilidade econômica
+obtida e estabilidade do treinamento. O treinamento foi dividido em duas
+políticas especializadas: agentes construtores, orientados à aquisição de
+insumos e construção de casas, e agentes especuladores, orientados à negociação
+sob preços variáveis. Em 100 seeds independentes, totalizando 800
+agentes-episódios, os dois grupos alcançaram taxas de sobrevivência superiores a
+91\%. Os construtores aprenderam a coletar e comprar insumos para construir,
+enquanto os especuladores convergiram para uma estratégia não desejada de coleta
+e retenção de recursos, com pouca atividade de compra e venda. Esse resultado
+indica a necessidade de novos treinamentos, com adaptações na função de utilidade
+e no currículo econômico, para incentivar ciclos efetivos de especulação.
+\end{abstract}
+
+\noindent\textbf{Palavras-chave:} aprendizado por reforço; DQN; agentes
+econômicos; sobrevivência; mercado artificial.
+
+\section{Introdução}
+
+Ambientes econômicos multiagentes permitem estudar como decisões locais de
+coleta, produção e negociação produzem estratégias de longo prazo. O desafio
+central deste projeto é aprender comportamento econômico sem permitir que a
+maximização de ganhos destrua uma competência anterior e prioritária: manter o
+agente alimentado.
+
+A oportunidade investigada é combinar currículos progressivos, transferência
+de aprendizado e restrições de segurança em um ambiente inspirado no
+AI Economist~\cite{salesforce2026aieconomist}. O objetivo é obter políticas capazes
+de: (i) sobreviver; (ii) coletar e construir; e (iii) comprar e vender recursos
+sob preços variáveis. As principais escolhas do projeto e suas justificativas
+são apresentadas, evitando repetir detalhes gerais de algoritmos já cobertos em
+sala.
+
+\paragraph{Contribuições.}
+As contribuições pretendidas são: uma sequência reprodutível de currículos; uma
+arquitetura com encoder espacial e adaptador econômico; e um protocolo de
+avaliação que separa sobrevivência de desempenho econômico. Foram treinadas duas
+políticas especializadas, uma construtora e outra especuladora, com mecanismos
+distintos de adaptação ao mercado.
+
+\section{Posicionamento e base conceitual}
+
+O problema é formulado como um processo de decisão de Markov. Em cada passo, o
+agente observa mapas espaciais e variáveis escalares, escolhe uma ação e recebe
+uma recompensa. A política é aprendida com a DQN proposta por Mnih et
+al.~\cite{mnih2015human}, replay
+buffer, rede-alvo e exploração $\varepsilon$-greedy. Retornos de múltiplos passos
+são usados para propagar consequências alimentares atrasadas, seguindo os
+fundamentos de aprendizado por reforço apresentados por Sutton e
+Barto~\cite{sutton2018reinforcement}.
+
+O projeto adota uma ordem lexicográfica de objetivos: minimizar fome e, somente
+entre políticas suficientemente seguras, maximizar utilidade econômica. Essa
+separação evita que lucro compense episódios de fome.
+
+\section{Metodologia}
+
+\subsection{Ambiente, estados e ações}
+
+O mundo é uma grade $20\times20$. A observação contém mapas de recursos,
+construções e posições relativas, além de escalares de inventário, alimentação,
+tempo e mercado. A CNN transforma os mapas em um vetor latente; esse vetor é
+concatenado aos escalares antes da cabeça DQN. Na implementação atual, cada
+agente recebe um tensor com 11 mapas $20\times20$, codificado pela CNN em 128
+valores latentes, e um vetor com 28 observações escalares normalizadas. A
+concatenação produz 156 entradas para a cabeça totalmente conectada. Construtores e
+especuladores observam o mesmo estado; o que muda é o tratamento das saídas e o
+adaptador econômico descrito adiante.
+
+\begin{table*}[t]
+  \centering
+  \caption{Mapas espaciais usados pelo encoder convolucional.}
+  \label{tab:mapas-estado}
+  \scriptsize
+  \begin{tabular}{@{}p{0.16\textwidth}p{0.30\textwidth}p{0.16\textwidth}p{0.30\textwidth}@{}}
+    \toprule
+    Mapa & Comentário & Mapa & Comentário \\
+    \midrule
+    Comida & Quantidade coletável por célula. & Fontes de comida & Potencial espacial de regeneração. \\
+    Posição própria & Célula ocupada pelo agente. & Outros agentes & Ocupação dos demais agentes. \\
+    Linha relativa & Distância vertical até cada célula. & Coluna relativa & Distância horizontal até cada célula. \\
+    Madeira & Madeira coletável por célula. & Fontes de madeira & Potencial de regeneração da madeira. \\
+    Pedra & Pedra coletável por célula. & Fontes de pedra & Potencial de regeneração da pedra. \\
+    Casas & Localização das construções existentes. & & \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Observações escalares concatenadas ao vetor latente da CNN.}
+  \label{tab:escalares-estado}
+  \scriptsize
+  \begin{tabular}{@{}p{0.19\textwidth}p{0.27\textwidth}p{0.19\textwidth}p{0.27\textwidth}@{}}
+    \toprule
+    Escalar & Comentário & Escalar & Comentário \\
+    \midrule
+    Estoque de comida & Reserva alimentar normalizada. & Estado de fome & Indica comida igual a zero. \\
+    Déficit da reserva & Falta para cobrir o próximo consumo. & Urgência da reserva & Penalidade preventiva normalizada. \\
+    Tempo até o consumo & Fração restante até consumir comida. & Progresso do episódio & Posição temporal no episódio. \\
+    Moedas & Saldo relativo ao pagamento de construção. & Madeira/custo & Casas possíveis pela madeira. \\
+    Pedra/custo & Casas possíveis pela pedra. & Pode construir & Viabilidade material da construção. \\
+    Preço da madeira & Preço relativo ao valor fundamental. & Preço da pedra & Preço relativo ao valor fundamental. \\
+    Estoque de madeira & Oferta disponível no mercado. & Estoque de pedra & Oferta disponível no mercado. \\
+    Pode comprar madeira & Compra válida no estado atual. & Pode comprar pedra & Compra válida no estado atual. \\
+    Madeira faltante & Déficit para uma construção. & Pedra faltante & Déficit para uma construção. \\
+    Custo do déficit & Custo dos insumos ainda ausentes. & Custo projetado & Custo total projetado da construção. \\
+    Margem projetada & Pagamento menos custo dos insumos. & Construção lucrativa & Indica margem projetada positiva. \\
+    Madeira comprada & Quantidade adquirida ainda registrada. & Pedra comprada & Quantidade adquirida ainda registrada. \\
+    Custo médio da madeira & Preço médio das compras de madeira. & Custo médio da pedra & Preço médio das compras de pedra. \\
+    Ganho não realizado: madeira & Variação de valor ainda não vendida. & Ganho não realizado: pedra & Variação de valor ainda não vendida. \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Durante o treinamento, as ações são introduzidas por meio de um currículo
+progressivo: primeiro, movimento e coleta de comida; depois, coleta de madeira e
+pedra; em seguida, construção; e, finalmente, compra e venda. A arquitetura
+evolui junto com o ambiente: novos mapas, escalares e saídas Q são acrescentados
+quando uma nova competência é introduzida. Cada etapa carrega o checkpoint da
+anterior e reutiliza os pesos compatíveis, enquanto os novos parâmetros são
+inicializados e treinados de forma controlada. Essa transferência permite que o
+agente parta das competências já aprendidas, reduzindo simultaneamente a
+dificuldade do espaço de ações e o risco de esquecimento catastrófico.
+
+\subsection{Arquiteturas das políticas}
+
+As Figuras~\ref{fig:arquitetura-construtor}
+e~\ref{fig:arquitetura-speculator} resumem as duas arquiteturas finais
+avaliadas.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/builder-architecture.png}
+  \caption{Arquitetura final da política construtora. Os mapas são codificados
+  pela CNN e concatenados às variáveis escalares antes da cabeça DQN. As dez
+  saídas incluem movimento, coleta, construção e mercado; a venda é restrita ao
+  excedente coletado.}
+  \label{fig:arquitetura-construtor}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/speculator-architecture.png}
+  \caption{Arquitetura final da política especuladora. A representação espacial
+  e a cabeça herdada preservam a competência de sobrevivência, enquanto o
+  adaptador econômico modifica somente os Q-values das quatro ações de compra e
+  venda; a ação de construção permanece mascarada.}
+  \label{fig:arquitetura-speculator}
+\end{figure*}
+
+\paragraph{Diferença entre as políticas.}
+Na política construtora, os mapas e os escalares são concatenados e processados
+diretamente pela cabeça DQN compartilhada, que estima os dez Q-values de
+movimento, coleta, construção e mercado. A política especuladora preserva essa
+rede herdada, mas acrescenta um adaptador econômico exclusivo: um pequeno MLP
+recebe somente as variáveis econômicas e produz quatro correções residuais
+$\Delta Q$, aplicadas apenas às ações de compra e venda. Assim, o aprendizado de
+mercado pode ser ajustado sem modificar inicialmente o caminho alimentar e os
+Q-values das ações antigas; além disso, a ação de construção permanece mascarada
+para o especulador. Durante o treinamento protegido, a utilidade do adaptador é
+restringir o ajuste de gradiente ao subproblema econômico, reduzindo o risco de
+esquecimento catastrófico da política de sobrevivência previamente aprendida.
+Esse mecanismo de congelamento é usado apenas no treinamento: ele diminui a
+quantidade de parâmetros alterados durante o ajuste fino e evita que o aprendizado
+de mercado degrade diretamente os comportamentos de alimentação e coleta. Na
+avaliação e na execução da política, não há atualização por gradiente; todos os
+pesos permanecem congelados, mas o adaptador continua sendo usado na passagem
+direta para que sinais de preço, posição e lucro ajustem os Q-values das ações de
+negociação.
+
+\subsection{Objetivo hierárquico}
+
+A função de recompensa preserva uma penalidade de fome e uma penalidade
+preventiva quando a reserva alimentar não cobre o consumo futuro. Na fase
+econômica, o patrimônio contábil comum considera moedas e o custo histórico dos
+recursos ainda mantidos no inventário:
+
+\begin{equation}
+ B_t=c_t+C_{w,t}+C_{s,t}.
+ \label{eq:patrimonio}
+\end{equation}
+
+em que $c_t$ são as moedas, $C_{w,t}$ e $C_{s,t}$ representam custos históricos
+de madeira e pedra, $S_t$ agrega a penalidade de fome e $R_t$ a penalidade
+preventiva. Esse patrimônio evita conceder recompensa apenas porque o preço de
+mercado de um estoque ainda não vendido aumentou.
+
+As duas penalidades são acumuladas ao longo do episódio. Seja $f_j$ a comida
+disponível após o eventual consumo no passo $j$, $q$ a quantidade exigida em cada
+consumo, $\tau_j$ o número de passos até o próximo consumo e $h$ o horizonte de
+aviso. A penalidade de fome é
+
+\begin{equation}
+ S_t=P\sum_{j=1}^{t}\mathbb{1}[f_j\leq 0],
+ \label{eq:penalidade-fome}
+\end{equation}
+
+em que $P$ é aplicado novamente em todo passo no qual o inventário permanece
+zerado. Para antecipar o problema, definem-se o déficit
+$d_j=[q-f_j]_{+}$ e a urgência $u_j=[1-\tau_j/h]_{+}$, onde
+$[x]_{+}=\max(0,x)$. A penalidade preventiva é
+
+\begin{equation}
+ R_t=\lambda\sum_{j=1}^{t}d_j u_j.
+ \label{eq:penalidade-preventiva}
+\end{equation}
+
+Assim, não há penalidade preventiva quando a reserva cobre o próximo consumo ou
+quando ele ainda está fora do horizonte de aviso. O custo cresce à medida que o
+consumo se aproxima e a reserva permanece insuficiente. Na configuração final,
+o ambiente consome $q=5$ unidades a cada 50 passos, com $P=20$, $\lambda=4$ e
+$h=50$. Essas penalidades são comuns às políticas construtora e especuladora.
+
+Durante o treinamento, os dois tipos de agente usam objetivos ligeiramente
+distintos. Para o construtor, a utilidade acumulada é
+
+\begin{equation}
+ J_t^{B}=\alpha B_t-S_t-R_t.
+ \label{eq:objetivo-construtor}
+\end{equation}
+
+Para o especulador, são acrescentados um bônus acumulado $P_t$ por ciclos de
+compra e venda encerrados com lucro e uma penalidade terminal $T_t$ pelo estoque
+que permanece em posição aberta:
+
+\begin{equation}
+ J_t^{E}=\alpha B_t+P_t-S_t-R_t-T_t.
+ \label{eq:objetivo-speculator}
+\end{equation}
+
+Na implementação, $P_t=\beta N_t^{+}$, sendo $N_t^{+}$ o número acumulado de
+ciclos lucrativos, e $T_t=\kappa(x_{w,t}+x_{s,t})\mathbb{1}[t=H]$, aplicado
+somente no horizonte terminal $H$ sobre as quantidades abertas de madeira e
+pedra.
+
+Assim, o construtor é incentivado a transformar insumos em moedas por meio da
+construção, enquanto o especulador recebe um sinal auxiliar para concluir ciclos
+de negociação lucrativos e liquidar posições. Em ambos os treinamentos, a
+recompensa armazenada no replay buffer é a variação temporal escalada,
+$r_t=\rho(J_t-J_{t-1})$, em que $\rho$ controla a magnitude dos targets da DQN.
+
+Na avaliação conjunta final, os termos auxiliares $P_t$ e $T_t$ não entram na
+métrica comparativa: construtores e especuladores são medidos pela mesma utilidade
+base $J_t^{\mathrm{aval}}=\alpha B_t-S_t-R_t$. Isso evita que o bônus específico
+do currículo especulador aumente artificialmente seu resultado frente ao
+construtor.
+
+\subsection{Transferência e treinamento protegido}
+
+O primeiro currículo treinou uma política exclusivamente alimentar. Seu espaço
+de ações continha cinco alternativas: \textit{NO-OP} e quatro movimentos. Como o
+componente de coleta é executado durante o deslocamento, esses quatro movimentos
+também permitem coletar comida. Nessa etapa, a rede aprendeu a localizar fontes,
+manter uma reserva e evitar fome, sem precisar representar construção ou
+mercado.
+
+O melhor checkpoint alimentar foi então usado como ponto de partida para os
+currículos seguintes. A observação foi expandida com mapas de madeira, pedra e
+casas e com novos escalares, enquanto a cabeça DQN recebeu a saída de
+\textit{Build}. Em cada transferência, portanto, aumentam tanto o espaço de
+features quanto o espaço de ações, e a rede é retreinada no ambiente expandido
+para adaptar os pesos herdados às novas entradas e decisões. Os pesos das camadas
+compatíveis foram copiados; inicialmente, o
+encoder convolucional e o caminho alimentar permaneceram congelados, de modo que
+o treinamento se concentrasse nos parâmetros recém-adicionados. Após essa fase,
+as partes herdadas foram liberadas gradualmente e com taxa de aprendizado menor.
+
+Para a fase de mercado do construtor, a arquitetura recebeu 18 sinais
+econômicos e quatro novas saídas: \textit{BuyWood}, \textit{BuyStone},
+\textit{SellWood} e \textit{SellStone}. Novamente, as saídas antigas e a CNN
+foram inicialmente preservadas, enquanto as novas ações aprenderam a complementar
+os insumos necessários à construção. Quando uma nova saída é criada, seu valor é
+inicializado ligeiramente abaixo de \textit{NO-OP}:
+
+\begin{equation}
+ Q_{\mathrm{nova}}(s)=Q_{\mathrm{NO\text{-}OP}}(s)-\delta.
+\end{equation}
+
+Essa inicialização evita que uma ação ainda não treinada seja escolhida apenas
+por possuir um Q-value aleatoriamente alto. A política especuladora também parte
+de um checkpoint que já sabe sobreviver, mas usa uma transferência ainda mais
+protegida: CNN, cabeça herdada e ações antigas permanecem congeladas na fase
+inicial, e somente o adaptador econômico aprende as quatro correções residuais
+para compra e venda. A cabeça completa e, posteriormente, a CNN só podem ser
+liberadas após critérios configuráveis de sobrevivência e desempenho econômico.
+Portanto, o congelamento é temporário e serve para incorporar novas capacidades
+sem destruir imediatamente as competências adquiridas nas fases anteriores do
+treinamento.
+
+\subsection{Configuração experimental}
+
+Esta seção separa duas configurações complementares. A primeira descreve o
+treinamento individual das políticas construtora e especuladora; a segunda
+descreve a execução dos experimentos finais, na qual ambas as políticas são
+avaliadas conjuntamente em 100 seeds independentes.
+
+Os dois tipos de agente foram ajustados separadamente, sempre com dois agentes
+por mundo de treinamento. Ambos partiram de competências de sobrevivência e
+construção previamente aprendidas, mas adotaram fases protegidas distintas para
+incorporar as novas ações econômicas. Os principais parâmetros efetivamente
+registrados nas duas execuções são comparados na
+Tabela~\ref{tab:parametros-treino}.
+
+\begin{table*}[t]
+  \centering
+  \caption{Configuração dos treinamentos finais das políticas construtora e
+  especuladora.}
+  \label{tab:parametros-treino}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.08}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash\bfseries}p{0.19\textwidth}YY@{}}
+    \toprule
+    Parâmetro & Construtor & Especulador \\
+    \midrule
+    Mundo e duração & $20\times20$; 2 agentes; 500 passos & $20\times20$; 2 agentes; 500 passos \\
+    Orçamento de treino & até 5.000 episódios & até 5.000 episódios \\
+    Estado inicial por agente & 4 moedas e 30 alimentos & 20 moedas e 30 alimentos \\
+    Rede & CNN $16/32$; latente 128; DQN $256/256$ & Mesma base, mais adaptador econômico $18\!\rightarrow\!64\!\rightarrow\!64\!\rightarrow\!4$ \\
+    Aprendizado & $10^{-5}$; ajuste fino a $3\times10^{-6}$ & $10^{-5}$; ajuste fino a $3\times10^{-6}$ \\
+    Fase protegida & 500 episódios somente nas novas ações & 1.000 episódios no adaptador e nas novas ações \\
+    Congelamento da CNN & 1.000 episódios & 2.000 episódios; liberação condicionada \\
+    Exploração & $\varepsilon:0{,}10\rightarrow0{,}01$ & geral $0{,}05\rightarrow0{,}01$; mercado $0{,}30\rightarrow0{,}05$ \\
+    Mercado variável & preço $[0{,}75,1{,}25]$; volatilidade 0,02 & preço $[0{,}75,1{,}25]$; volatilidade 0,10 \\
+    Amostragem do replay & grupos de ações balanceados & 40\% mercado e 20\% ciclos completos \\
+    Seleção do checkpoint & sobrevivência e utilidade segura & sobrevivência e lucro realizado seguro \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+Após os treinamentos separados, as políticas foram congeladas e combinadas em
+uma população heterogênea. A execução final não atualiza pesos e usa
+$\varepsilon=0$, de modo que mede as políticas aprendidas sem exploração. Em
+cada seed, os dois grupos compartilham exatamente o mesmo mundo e a mesma
+trajetória de preços, tornando a comparação pareada. Os parâmetros dessa etapa
+estão reunidos na Tabela~\ref{tab:parametros-avaliacao}.
+
+\begin{table*}[t]
+  \centering
+  \caption{Configuração da avaliação conjunta em 100 seeds independentes.}
+  \label{tab:parametros-avaliacao}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.08}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash\bfseries}p{0.16\textwidth}Y>{\raggedright\arraybackslash\bfseries}p{0.16\textwidth}Y@{}}
+    \toprule
+    Parâmetro & Valor & Parâmetro & Valor \\
+    \midrule
+    Seeds & 100 (61.001--61.100) & População & 8 agentes: 4 construtores e 4 especuladores \\
+    Mundo & $20\times20$ & Duração & 500 passos por seed \\
+    Política & congelada; $\varepsilon=0$ & Execução & CPU \\
+    Estado inicial & 20 moedas; 30 alimentos & Cobertura inicial & alimento 0,20; madeira/pedra 0,10 \\
+    Preços & fundamental 1; faixa $[0{,}75,1{,}25]$ & Dinâmica de preço & volatilidade 0,10; reversão 0,10 \\
+    Estoque do mercado & 100 por recurso & Limite de posição & 2 unidades por recurso \\
+    Consumo alimentar & 5 a cada 50 passos & Peso econômico $\alpha$ & 0,05 \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\section{Resultados e análise}
+
+\begin{table}[t]
+  \centering
+  \caption{Resultados por tipo de agente em 100 seeds. Valores por
+  agente-episódio, apresentados como média $\pm$ desvio-padrão.}
+  \label{tab:resultados-grupos}
+  \scriptsize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.05}
+  \begin{tabularx}{\columnwidth}{@{}Yrr@{}}
+    \toprule
+    Métrica & Construtor & Especulador \\
+    \midrule
+    Sobrevivência (\%) & 92,25 & 91,50 \\
+    Passos em fome & $1,60\pm11,25$ & $4,02\pm20,28$ \\
+    Utilidade total & $-58,40\pm370,70$ & $-134,80\pm639,41$ \\
+    Componente alimentar & $-62,24\pm370,64$ & $-135,67\pm639,32$ \\
+    Componente econômica & $3,84\pm1,62$ & $0,87\pm0,40$ \\
+    Alimento final & $12,39\pm6,36$ & $12,00\pm6,47$ \\
+    Madeira final & $2,77\pm2,90$ & $8,24\pm5,01$ \\
+    Pedra final & $1,91\pm1,59$ & $9,74\pm5,01$ \\
+    Moedas finais & $92,10\pm32,88$ & $19,41\pm1,60$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{Proporção média das ações em episódios de 500 passos.}
+  \label{tab:frequencia-acoes}
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.05}
+  \begin{tabularx}{\columnwidth}{@{}Yrr@{}}
+    \toprule
+    Grupo de ação & Construtor (\%) & Especulador (\%) \\
+    \midrule
+    Não agir & 4,82 & 7,70 \\
+    Movimento e coleta & 83,92 & 91,54 \\
+    Construir & 1,97 & 0,00 \\
+    Comprar & 6,87 & 0,44 \\
+    Vender & 2,43 & 0,33 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Os resultados da Tabela~\ref{tab:resultados-grupos} mostram que a política
+construtora cumpriu melhor o objetivo proposto. Além de alcançar sobrevivência
+ligeiramente superior (92,25\% contra 91,50\%), apresentou 1,60 passo médio em
+fome, 60\% abaixo dos 4,02 passos do especulador. Sua componente econômica foi
+4,4 vezes maior e o saldo final alcançou 92,10 moedas, contra 19,41. Os
+construtores realizaram ainda $9,83\pm5,13$ construções por episódio. Portanto,
+aprenderam a coletar insumos, complementar estoques por compras e convertê-los
+em casas e moedas, sem abandonar a sobrevivência.
+
+A política especuladora, por outro lado, não aprendeu o ciclo pretendido de
+comprar barato e vender caro. A Tabela~\ref{tab:frequencia-acoes} mostra que
+91,54\% de suas decisões foram movimentos e coletas, enquanto compras e vendas
+somaram apenas 0,77\%. Ao final, reteve em média 8,24 unidades de madeira e 9,74
+de pedra, muito acima das 2,77 e 1,91 dos construtores. Esse comportamento
+produz uma estratégia de acumulação: o agente coleta e mantém recursos em
+estoque, como se aguardasse valorização, mas raramente os liquida. A retenção
+eleva o patrimônio contábil reconhecido pela função objetivo, porém não
+constitui especulação bem-sucedida, pois quase não há ciclos completos de
+compra e venda.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figures/melhor-seed-trajetorias.png}
+  \vspace{-0.5em}
+
+  \includegraphics[width=0.82\textwidth]{figures/melhor-seed-acoes.png}
+  \caption{Comportamento dos agentes de maior utilidade de cada tipo na seed
+  61041, que apresentou a maior utilidade média. Acima, as trajetórias sobre os
+  recursos iniciais e as casas construídas; abaixo, a frequência das ações dos
+  mesmos agentes.}
+  \label{fig:melhor-seed-comportamento}
+\end{figure*}
+
+A Figura~\ref{fig:melhor-seed-comportamento} torna essa diferença concreta. O
+construtor selecionado edificou 30 casas, executou 108 compras e terminou com
+228,33 moedas, sem passar fome. O especulador selecionado também sobreviveu,
+mas empregou 455 dos 500 passos em movimento e coleta, não realizou nenhuma
+compra ou venda e terminou com 29 unidades de madeira e pedra em posição
+aberta. Embora represente especificamente os agentes destacados na seed de
+maior utilidade média entre as 100 avaliadas, esse exemplo individual é
+consistente com os resultados agregados: a política construtora aprendeu seu
+propósito, enquanto a política especuladora convergiu para retenção de recursos
+em vez de negociação efetiva.
+
+\paragraph{Ameaças à validade.}
+As conclusões são limitadas pelo simulador, pelas distribuições de recursos e
+preços, pelo número de seeds e pela transferência entre currículos. Resultados
+em uma economia artificial não implicam diretamente comportamento econômico no
+mundo real.
+
+\section{Conclusão e perspectivas futuras}
+
+O treinamento progressivo e a transferência de aprendizado permitiram preservar
+a sobrevivência enquanto novas competências econômicas eram incorporadas. A
+política construtora apresentou o resultado mais consistente: alcançou 92,25\%
+de sobrevivência, terminou os episódios com 92,10 moedas em média e realizou
+9,83 construções por agente-episódio. Esses resultados indicam que os agentes
+aprenderam a coletar e adquirir insumos, construir casas e converter recursos em
+riqueza sem abandonar o objetivo alimentar.
+
+A política especuladora, apesar de atingir 91,50\% de sobrevivência, não aprendeu
+adequadamente seu objetivo econômico. Em vez de executar ciclos frequentes de
+compra a preços baixos e venda a preços altos, os agentes concentraram suas
+ações em coleta e retenção de madeira e pedra. Como consequência, apresentaram
+baixa atividade de mercado e componente econômica inferior à dos construtores.
+Esse resultado mostra que preservar competências anteriores não é suficiente
+para garantir a aquisição de uma estratégia econômica nova.
+
+Como trabalho futuro, é necessário aperfeiçoar o currículo do especulador e
+recalibrar sua função de recompensa, valorizando lucro realizado e ciclos
+completos de negociação sem permitir que a simples retenção de recursos produza
+um sinal econômico dominante. Também podem ser avaliados outros processos de
+preço, custos de transação e algoritmos mais adequados a espaços de ação maiores.
+Em uma etapa posterior, o ambiente pode incorporar mecanismos de tributação,
+redistribuição de riqueza e um agente regulador responsável por escolher
+políticas centrais. Isso permitiria investigar como diferentes regras fiscais e
+distributivas afetam sobrevivência, desigualdade, produção e bem-estar em uma
+população heterogênea de agentes construtores e especuladores.
+
+\section*{Disponibilidade e reprodutibilidade}
+
+O código, os arquivos YAML e os checkpoints usados devem ser identificados por
+versão. \placeholder{Inserir URL do repositório ou declarar como o material será
+disponibilizado.}
+
+\balance
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
