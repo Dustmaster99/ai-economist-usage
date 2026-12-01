@@ -1,0 +1,103 @@
+experiment:
+  name: mixed-policy-evaluation
+  run_name: null
+  run_prefix: mixed-builder-speculator
+  tracking_database: src/experiments/mlflow.db
+  mlflow_artifact_dir: src/experiments/mlflow-artifacts
+  artifact_dir: src/experiments/artifacts
+
+population:
+  # Com 8 agentes, 0.50 produz 4 builders e 4 speculators.
+  builder_fraction: 0.50
+
+policies:
+  builder:
+    checkpoint_path: src/experiments/artifacts/dqn-variable-builder-market-20261130-003910/policy_best_safe_utility.pt
+  speculator:
+    checkpoint_path: src/experiments/artifacts/dqn-variable-speculator-market-20261130-194230/policy_best_safe_trading_profit.pt
+
+evaluation:
+  device: cpu
+  builder_book_wealth_weight: 0.05
+  speculator_book_wealth_weight: 0.05
+  seeds: [61001, 61002, 61003, 61004, 61005, 61006, 61007, 61008, 61009, 61010,
+          61011, 61012, 61013, 61014, 61015, 61016, 61017, 61018, 61019, 61020,
+          61021, 61022, 61023, 61024, 61025, 61026, 61027, 61028, 61029, 61030,
+          61031, 61032, 61033, 61034, 61035, 61036, 61037, 61038, 61039, 61040,
+          61041, 61042, 61043, 61044, 61045, 61046, 61047, 61048, 61049, 61050,
+          61051, 61052, 61053, 61054, 61055, 61056, 61057, 61058, 61059, 61060,
+          61061, 61062, 61063, 61064, 61065, 61066, 61067, 61068, 61069, 61070,
+          61071, 61072, 61073, 61074, 61075, 61076, 61077, 61078, 61079, 61080,
+          61081, 61082, 61083, 61084, 61085, 61086, 61087, 61088, 61089, 61090,
+          61091, 61092, 61093, 61094, 61095, 61096, 61097, 61098, 61099, 61100]
+
+environment:
+  scenario_name: uniform/food_variable_speculator_market
+  n_agents: 8
+  world_size: [20, 20]
+  episode_length: 500
+  scenario_config:
+    full_observability: true
+    starting_agent_coin: 20
+    starting_agent_food: 30
+    food_consumption_interval: 50
+    food_consumption_amount: 5
+    starvation_penalty: 20
+    food_reserve_shortfall_weight: 4
+    food_reserve_warning_horizon: 50
+    book_wealth_utility_weight: 0.05
+    starting_food_coverage: 0.20
+    food_regen_halfwidth: 0
+    food_regen_weight: 0.03
+    food_max_health: 1
+    food_clumpiness: 0.0
+    # O mundo misto preserva os recursos necessários à política construtora.
+    starting_wood_coverage: 0.10
+    starting_stone_coverage: 0.10
+    wood_regen_halfwidth: 1
+    stone_regen_halfwidth: 1
+    wood_regen_weight: 0.02
+    stone_regen_weight: 0.02
+    wood_clumpiness: 0.15
+    stone_clumpiness: 0.15
+    gradient_steepness: 1.0
+    isoelastic_eta: 0.35
+    energy_cost: 0
+    energy_warmup_constant: 0
+  components:
+    - name: Gather
+      config:
+        move_labor: 0
+        collect_labor: 0
+        skill_dist: none
+    - name: ConfigurableBuild
+      config:
+        wood_cost: 2
+        stone_cost: 2
+        payment: 10
+        build_labor: 0
+        skill_dist: none
+        payment_max_skill_multiplier: 1
+    - name: SpeculativeMarket
+      config:
+        wood_fundamental_price: 1.0
+        stone_fundamental_price: 1.0
+        minimum_price: 0.75
+        maximum_price: 1.25
+        mean_reversion: 0.10
+        volatility: 0.10
+        quantity_per_action: 1
+        starting_wood_stock: 100
+        starting_stone_stock: 100
+        wood_build_cost: 2
+        stone_build_cost: 2
+        build_payment: 10
+        minimum_food_for_trade: 15
+        stock_observation_scale: 100
+        collected_resource_valuation: fundamental_price
+        block_unprofitable_purchases: false
+        max_position_per_resource: 2
+        transaction_fee_rate: 0.0
+        profitable_cycle_bonus: 0.0
+        terminal_open_position_penalty: 0.0
+
