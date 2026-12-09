@@ -7,6 +7,7 @@ from typing import Any, Mapping
 import numpy as np
 from ai_economist import foundation
 
+from src.env.configurable_gather import ensure_configurable_gather_registered
 from src.env.dqn_conv_input.food_only_scenario import (
     ensure_food_only_scenario_registered,
 )
@@ -33,6 +34,7 @@ class ConvFoodEnvironment:
     )
 
     def __init__(self, config: Mapping[str, Any], seed: int):
+        ensure_configurable_gather_registered()
         ensure_food_only_scenario_registered()
         self.config = dict(config)
         scenario_config = dict(self.config.get("scenario_config", {}))

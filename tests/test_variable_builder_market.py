@@ -43,6 +43,11 @@ def test_schema_actions_and_constrained_sell_actions() -> None:
     assert market_action_group(environment, "0", 7) == "BuyStone"
     assert market_action_group(environment, "0", 8) == "SellWood"
     assert market_action_group(environment, "0", 9) == "SellStone"
+    assert environment.env.get_component("Gather").collectible_resources == {
+        "Food",
+        "Wood",
+        "Stone",
+    }
 
 
 def test_builder_sells_only_collected_excess_above_house_reserve() -> None:

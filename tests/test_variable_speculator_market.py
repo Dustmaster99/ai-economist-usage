@@ -96,6 +96,35 @@ def test_position_limit_blocks_additional_purchase() -> None:
     assert not environment.market.can_buy(agent, "Wood")
 
 
+def test_selective_gather_collects_food_but_leaves_wood_and_stone() -> None:
+    environment = make_environment(seed=12)
+    observations, _ = environment.reset()
+    agent = environment.env.get_agent("0")
+    row, column = (int(value) for value in agent.loc)
+    world = environment.env.world
+    gather = environment.env.get_component("Gather")
+
+    world.maps.set_point("Food", row, column, 1)
+    world.maps.set_point("Wood", row, column, 1)
+    world.maps.set_point("Stone", row, column, 1)
+    before_wood = float(agent.state["inventory"]["Wood"])
+    before_stone = float(agent.state["inventory"]["Stone"])
+
+    environment.step({worker: 0 for worker in observations})
+
+    assert agent.state["inventory"]["Food"] >= 1
+    assert agent.state["inventory"]["Wood"] == before_wood
+    assert agent.state["inventory"]["Stone"] == before_stone
+    resources = world.location_resources(row, column)
+    assert resources["Wood"] == 1
+    assert resources["Stone"] == 1
+    assert all(
+        event["resource"] == "Food"
+        for timestep in gather.gathers
+        for event in timestep
+    )
+
+
 def test_speculator_training_smoke(tmp_path: Path) -> None:
     config = deepcopy(load_config(CONFIG_PATH))
     config["experiment"].update(

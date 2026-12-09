@@ -7,6 +7,7 @@ from typing import Any, Mapping
 import numpy as np
 from ai_economist import foundation
 
+from src.env.configurable_gather import ensure_configurable_gather_registered
 from src.env.dqn_2agents.food_scenario import ensure_food_scenario_registered
 
 
@@ -14,6 +15,7 @@ class SharedPolicyEnvironment:
     """Expõe somente os trabalhadores e mantém o planner em NO-OP."""
 
     def __init__(self, config: Mapping[str, Any], seed: int):
+        ensure_configurable_gather_registered()
         ensure_food_scenario_registered()
         self.config = dict(config)
         components = [

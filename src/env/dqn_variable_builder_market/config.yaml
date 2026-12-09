@@ -46,6 +46,8 @@ environment:
         move_labor: 0
         collect_labor: 0
         skill_dist: none
+        # O builder pode coletar os três recursos disponíveis no mapa.
+        collectible_resources: [Food, Wood, Stone]
     - name: ConfigurableBuild
       config:
         wood_cost: 2

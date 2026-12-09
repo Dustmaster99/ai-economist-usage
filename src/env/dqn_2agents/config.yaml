@@ -66,6 +66,7 @@ environment:
         move_labor: 1
         collect_labor: 1
         skill_dist: none
+        collectible_resources: [Food, Wood, Stone]
 
 model:
   algorithm: dqn

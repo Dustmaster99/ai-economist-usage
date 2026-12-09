@@ -6,6 +6,7 @@ from typing import Any, Mapping
 
 import numpy as np
 
+from src.env.configurable_gather import ensure_configurable_gather_registered
 from src.env.dqn_food_build.environment import ConvFoodBuildEnvironment
 from src.env.dqn_variable_builder_market.scenario import (
     ensure_variable_builder_scenario_registered,
@@ -43,6 +44,7 @@ class ConvVariableBuilderMarketEnvironment(ConvFoodBuildEnvironment):
     )
 
     def __init__(self, config: Mapping[str, Any], seed: int):
+        ensure_configurable_gather_registered()
         ensure_variable_builder_market_registered()
         ensure_variable_builder_scenario_registered()
         market_config = next(

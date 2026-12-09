@@ -49,6 +49,9 @@ environment:
         move_labor: 0
         collect_labor: 0
         skill_dist: none
+        # Neste currículo, movimento sobre Wood/Stone não coleta nem remove o recurso.
+        # Ambientes futuros podem usar [Food, Wood, Stone] com a mesma máscara.
+        collectible_resources: [Food]
     # Mantém o slot de ação 5 compatível; o adaptador sempre mascara Build.
     - name: ConfigurableBuild
       config:

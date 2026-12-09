@@ -30,6 +30,30 @@ def test_role_masks_preserve_builder_build_and_disable_speculator_build() -> Non
     assert not policy_mask("speculator", mask)[5]
 
 
+def test_mixed_environment_enables_collection_of_all_resources() -> None:
+    config = deepcopy(load_config(CONFIG_PATH))
+    environment = MixedPolicyEvaluationEnvironment(config["environment"], seed=103)
+    observations, _ = environment.reset()
+    agent = environment.env.get_agent("0")
+    row, column = (int(value) for value in agent.loc)
+    before = {
+        resource: float(agent.state["inventory"][resource])
+        for resource in ("Food", "Wood", "Stone")
+    }
+    for resource in before:
+        environment.env.world.maps.set_point(resource, row, column, 1)
+
+    environment.step({worker: 0 for worker in observations})
+
+    for resource, initial in before.items():
+        assert agent.state["inventory"][resource] >= initial + 1
+    assert environment.env.get_component("Gather").collectible_resources == {
+        "Food",
+        "Wood",
+        "Stone",
+    }
+
+
 def _save_policy(path: Path, environment: MixedPolicyEvaluationEnvironment) -> None:
     policy = ConvSharedDQNAgent(
         spatial_shape=environment.spatial_shape,

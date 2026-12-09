@@ -70,6 +70,8 @@ environment:
         move_labor: 0
         collect_labor: 0
         skill_dist: none
+        # Na avaliação mista, ambos os papéis podem coletar todos os recursos.
+        collectible_resources: [Food, Wood, Stone]
     - name: ConfigurableBuild
       config:
         wood_cost: 2

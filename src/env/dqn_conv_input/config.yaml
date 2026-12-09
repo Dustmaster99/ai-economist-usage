@@ -32,6 +32,7 @@ environment:
         move_labor: 0
         collect_labor: 0
         skill_dist: none
+        collectible_resources: [Food]
 
 model:
   algorithm: dqn

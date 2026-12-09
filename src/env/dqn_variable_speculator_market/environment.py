@@ -13,6 +13,9 @@ from src.env.dqn_variable_builder_market.environment import (
 from src.env.dqn_variable_speculator_market.scenario import (
     ensure_speculator_scenario_registered,
 )
+from src.env.configurable_gather import (
+    ensure_configurable_gather_registered,
+)
 from src.env.dqn_variable_speculator_market.speculative_market import (
     ensure_speculative_market_registered,
 )
@@ -25,6 +28,7 @@ class ConvVariableSpeculatorMarketEnvironment(ConvFoodBuildEnvironment):
     vector_feature_names = ConvVariableBuilderMarketEnvironment.vector_feature_names
 
     def __init__(self, config: Mapping[str, Any], seed: int):
+        ensure_configurable_gather_registered()
         ensure_speculative_market_registered()
         ensure_speculator_scenario_registered()
         market_config = next(
@@ -47,6 +51,17 @@ class ConvVariableSpeculatorMarketEnvironment(ConvFoodBuildEnvironment):
                 raise ValueError(f"{key} deve coincidir com ConfigurableBuild.")
         super().__init__(config, seed)
         self.market = self.env.get_component("SpeculativeMarket")
+
+    def _food_collected(self, agent_idx: int) -> float:
+        gather = self.env.get_component("Gather")
+        return float(
+            sum(
+                event["n"]
+                for timestep in gather.gathers
+                for event in timestep
+                if event["agent"] == agent_idx and event["resource"] == "Food"
+            )
+        )
 
     def encode_observation(self, worker_id: str) -> np.ndarray:
         base = super().encode_observation(worker_id)

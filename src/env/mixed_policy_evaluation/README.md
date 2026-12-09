@@ -50,6 +50,9 @@ os quatro builders dependem desses recursos espaciais.
 Todos observam o mesmo mapa, preços e estoque central:
 
 - o mundo preserva madeira e pedra para que construtores possam coletar e construir;
+- `Gather` usa as mesmas quatro ações e a mesma máscara de movimento do currículo
+  especulativo, mas aqui habilita `Food`, `Wood` e `Stone`; portanto,
+  qualquer agente coleta automaticamente esses recursos ao entrar na célula;
 - construtores podem comprar e vender somente unidades coletadas acima da reserva
   de uma casa; unidades compradas continuam impedidas de revenda pela máscara;
 - especuladores podem mover, comprar e vender, mas recebem `Build` mascarada;

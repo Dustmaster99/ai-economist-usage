@@ -51,6 +51,10 @@ ambiente futuro com uma população mista de construtores e especuladores.
 - Madeira e pedra não aparecem efetivamente no mapa e não regeneram. O YAML usa
   uma cobertura residual inferior a uma célula apenas porque o cenário-base exige
   um número estritamente positivo.
+- O componente `Gather` aceita `collectible_resources` e mantém suas ações e
+  máscaras de movimento; neste currículo coleta exclusivamente `Food`. Mesmo que madeira
+  ou pedra apareça numa célula, o agente atravessa a região sem coletar ou remover
+  o recurso. Ambientes futuros podem liberar esses recursos por configuração.
 - `Build` continua ocupando o índice compatível, mas sua máscara é sempre falsa.
 - Não é permitida venda a descoberto: só se vende o que está no inventário.
 - Cada recurso possui um limite máximo de posição.

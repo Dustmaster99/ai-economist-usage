@@ -1,5 +1,10 @@
 # dqn-variable-builder-market
 
+O componente mantém o nome padrão `Gather` e habilita explicitamente
+`collectible_resources: [Food, Wood, Stone]`. Isso torna esta configuração uma
+referência para ambientes em que movimento sobre qualquer um dos três recursos
+deve realizar a coleta automática.
+
 Este ambiente treina dois construtores a decidir **quando comprar madeira ou pedra
 para construir**, sob preços exógenos variáveis, sem oferecer uma estratégia de
 especulação.
