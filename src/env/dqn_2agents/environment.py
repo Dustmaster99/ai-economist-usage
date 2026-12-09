@@ -7,7 +7,7 @@ from typing import Any, Mapping
 import numpy as np
 from ai_economist import foundation
 
-from src.env.configurable_gather import ensure_configurable_gather_registered
+from src.env.components import ensure_configurable_gather_registered
 from src.env.dqn_2agents.food_scenario import ensure_food_scenario_registered
 
 

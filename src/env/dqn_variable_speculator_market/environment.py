@@ -13,9 +13,7 @@ from src.env.dqn_variable_builder_market.environment import (
 from src.env.dqn_variable_speculator_market.scenario import (
     ensure_speculator_scenario_registered,
 )
-from src.env.configurable_gather import (
-    ensure_configurable_gather_registered,
-)
+from src.env.components import ensure_configurable_gather_registered
 from src.env.dqn_variable_speculator_market.speculative_market import (
     ensure_speculative_market_registered,
 )
